@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>室内乐团分谱排版台 · Part Typesetter</title>
+<style>
+:root {
+  --bg: #f4f1ea;
+  --panel: #ffffff;
+  --ink: #1f2428;
+  --muted: #6b7280;
+  --line: #d8d2c4;
+  --accent: #8a5a2b;
+  --accent-soft: #f0e6d6;
+  --good: #2f7d4f;
+  --warn: #b4551f;
+  --rest: #7a8699;
+  --paper: #fffdf7;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 6px 20px rgba(0,0,0,.06);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.55;
+}
+header.appbar {
+  background: linear-gradient(180deg, #2b2620, #3a322a);
+  color: #f3ece0; padding: 14px 22px; display: flex; align-items: baseline; gap: 16px;
+  flex-wrap: wrap;
+}
+header.appbar h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: .5px; }
+header.appbar .sub { color: #c8bca9; font-size: 12.5px; }
+header.appbar .spacer { flex: 1; }
+header.appbar button {
+  background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+  padding: 8px 16px; font-size: 13.5px; cursor: pointer; font-weight: 600;
+}
+header.appbar button.ghost { background: transparent; border: 1px solid #6b5d49; color: #e6dccb; }
+header.appbar button:hover { filter: brightness(1.08); }
+
+.layout { display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 56px); }
+@media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+/* ---------- 左侧控制面板 ---------- */
+aside.controls {
+  background: var(--panel); border-right: 1px solid var(--line);
+  padding: 18px; overflow-y: auto; max-height: calc(100vh - 56px);
+}
+section.group { margin-bottom: 22px; }
+section.group > h2 {
+  font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent);
+  margin: 0 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px;
+}
+label.field { display: block; margin-bottom: 10px; font-size: 12.5px; color: #374151; }
+label.field span.lbl { display: flex; justify-content: space-between; margin-bottom: 4px; }
+label.field span.lbl b { color: var(--accent); font-weight: 700; }
+label.field input[type="range"] { width: 100%; accent-color: var(--accent); }
+label.field input[type="number"], label.field input[type="text"], label.field select {
+  width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px;
+}
+textarea.import {
+  width: 100%; height: 150px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical;
+}
+button.small {
+  background: #f0ece2; border: 1px solid var(--line); border-radius: 6px;
+  padding: 7px 12px; font-size: 12.5px; cursor: pointer; color: #43382a; font-weight: 600;
+}
+button.small:hover { background: var(--accent-soft); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row > * { flex: 1; }
+.diag {
+  border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; font-size: 12.5px;
+  border-left: 4px solid;
+}
+.diag.info { background: #eef4ff; border-color: #5b7fc4; color: #2c4370; }
+.diag.warn { background: #fdf0e6; border-color: var(--warn); color: #7c3c15; }
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.metric {
+  background: #faf7f0; border: 1px solid var(--line); border-radius: 8px; padding: 9px;
+}
+.metric .v { font-size: 19px; font-weight: 700; color: var(--accent); }
+.metric .k { font-size: 11px; color: var(--muted); }
+.hint { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+/* ---------- 右侧谱面 ---------- */
+main.stage { padding: 26px; overflow-y: auto; max-height: calc(100vh - 56px); }
+.paper {
+  background: var(--paper); width: 210mm; min-height: 297mm; margin: 0 auto 26px;
+  padding: 16mm 15mm; box-shadow: var(--shadow); position: relative;
+  border: 1px solid #e6e0d2;
+}
+.paper.blank-paper { display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: repeating-linear-gradient(45deg, #faf6ec, #faf6ec 12px, #f4ede0 12px, #f4ede0 24px);
+}
+.paper.blank-paper .big { font-size: 26px; color: #a98c63; letter-spacing: 6px; font-weight: 700; }
+.paper.blank-paper .note { color: #8a7657; margin-top: 12px; max-width: 70%; text-align: center; }
+.paper-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #2b2620;
+  padding-bottom: 8px; margin-bottom: 14px; }
+.paper-head .title { font-size: 17px; font-weight: 700; }
+.paper-head .part { font-size: 13px; color: #444; font-style: italic; }
+.paper-head .pageno { font-size: 12px; color: #666; }
+.paper-foot { position: absolute; bottom: 8mm; left: 15mm; right: 15mm; display: flex;
+  justify-content: space-between; font-size: 10.5px; color: #999; border-top: 1px solid #e3ddce; padding-top: 4px; }
+
+/* 系统(一行谱) */
+.system { margin-bottom: 15px; position: relative; }
+.system .sysmeta { display: flex; justify-content: space-between; font-size: 10.5px; color: #999; margin-bottom: 2px; }
+.staff {
+  position: relative; height: 52px; background:
+    repeating-linear-gradient(to bottom, transparent 0, transparent 9px, #333 9px, #333 10px);
+  background-size: 100% 10px; background-position: 0 6px; background-repeat: repeat-y;
+  border-left: 2px solid #333; border-right: 2px solid #333;
+  display: flex; align-items: stretch; padding: 6px 4px 6px 8px;
+}
+.bar {
+  flex: 0 0 auto; border-right: 1.5px solid #333; position: relative;
+  display: flex; align-items: center; justify-content: center; min-width: 26px;
+  padding: 0 4px;
+}
+.bar:last-child { border-right: none; }
+.bar .meter { position: absolute; top: -1px; left: 2px; font-size: 10px; font-weight: 700; color: #333;
+  background: var(--paper); padding: 0 2px; z-index: 2; line-height: 1; }
+.bar .rehearsal {
+  position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
+  background: #2b2620; color: #fff; font-size: 10px; font-weight: 700;
+  border-radius: 3px; padding: 1px 6px; white-space: nowrap; z-index: 3;
+}
+.bar .barno { position: absolute; bottom: -13px; left: 2px; font-size: 9px; color: #aaa; }
+.notes { display: flex; align-items: center; gap: 2px; height: 100%; flex-wrap: nowrap; }
+.note-dot { width: 7px; height: 6px; border-radius: 50%; background: #222; transform: rotate(-18deg); }
+.note-dot.sparse { opacity: .55; }
+/* 休止 */
+.restblock { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--rest); width: 100%; }
+.restblock .mmr-badge {
+  border: 1.5px solid var(--rest); border-radius: 5px; padding: 3px 10px; font-weight: 700;
+  font-size: 12px; letter-spacing: .5px; background: #f3f5f8;
+}
+.restblock .mmr-sub { font-size: 9.5px; color: var(--rest); margin-top: 2px; }
+.restblock .single-rest { font-size: 18px; font-weight: 700; }
+/* 提示小节 */
+.cue-strip {
+  margin-top: 6px; background: #f3f8f4; border: 1px dashed #89b89a; border-radius: 6px;
+  padding: 6px 9px; font-size: 11px; color: #2c5a3e;
+}
+.cue-strip b { color: var(--good); }
+.cue-strip .cue-bar { display: inline-block; margin-right: 10px; }
+/* 翻页标记 */
+.turnflag {
+  position: absolute; right: -6px; top: -16px; background: var(--warn); color: #fff;
+  font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; z-index: 5;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
+.turnflag.ok { background: var(--good); }
+.turnrest { position: absolute; right: -6px; bottom: -15px; font-size: 9.5px; color: var(--good); background: #eef7f0;
+  padding: 1px 5px; border-radius: 3px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11.5px; color: #555; margin-bottom: 16px;
+  background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.legend .li { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+
+@media print {
+  header.appbar, aside.controls, .legend, .noprint { display: none !important; }
+  .layout { display: block; }
+  main.stage { padding: 0; overflow: visible; max-height: none; background: #fff; }
+  .paper { box-shadow: none; border: none; margin: 0 auto; width: auto; min-height: auto;
+    padding: 10mm; page-break-after: always; }
+  .paper:last-child { page-break-after: auto; }
+  body { background: #fff; }
+}
+@page { size: A4; margin: 10mm; }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <h1>分谱排版台</h1>
+  <span class="sub">室内乐团谱务工具 · 翻页约束 / 多小节休止 / 提示小节 / 空白页</span>
+  <span class="spacer"></span>
+  <button class="ghost" id="btnPrint2" onclick="window.print()">打印 / 导出 PDF</button>
+</header>
+
+<div class="layout" id="app">
+  <aside class="controls">
+    <!-- 控件由 Vue 挂载 -->
+    <section class="group">
+      <h2>数据导入</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button class="small" @click="loadSample">载入样例曲谱</button>
+        <button class="small" @click="loadDemoRest">造一段“难翻页”数据</button>
+      </div>
+      <textarea class="import" v-model="importText" spellcheck="false"
+        placeholder='[{"no":1,"density":4,"meter":"4/4"}, ...]'></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="small" @click="importJson">应用 JSON</button>
+        <button class="small" @click="exportJson">导出当前 JSON</button>
+      </div>
+      <p class="hint">字段: no 小节号 · density 0-9 音符密度(0=整小节休止) · meter 拍号 ·
+        rehearsal 排练号 · meterChange 是否换拍 · tempo 该小节四分BPM</p>
+      <p class="hint" v-if="importError" style="color:var(--warn);font-weight:600">{{ importError }}</p>
+    </section>
+
+    <section class="group">
+      <h2>排版参数</h2>
+      <label class="field"><span class="lbl">每行容量(密度单位) <b>{{ opts.capacity }}</b></span>
+        <input type="range" min="6" max="16" step="0.5" v-model.number="opts.capacity"></label>
+      <label class="field"><span class="lbl">每页偏好行数 <b>{{ opts.preferredSystems }}</b></span>
+        <input type="range" min="3" max="6" step="1" v-model.number="opts.preferredSystems"></label>
+      <label class="field"><span class="lbl">翻页最短休止(秒) <b>{{ opts.minRestSeconds }}</b></span>
+        <input type="range" min="2" max="12" step="0.5" v-model.number="opts.minRestSeconds"></label>
+      <label class="field"><span class="lbl">翻页前需占休止(秒) <b>{{ opts.minPreRestSeconds }}</b></span>
+        <input type="range" min="1" max="8" step="0.5" v-model.number="opts.minPreRestSeconds"></label>
+      <label class="field"><span class="lbl">MMR 合并门槛(小节) <b>{{ opts.mergeMinRest }}</b></span>
+        <input type="range" min="2" max="5" step="1" v-model.number="opts.mergeMinRest"></label>
+      <div class="row">
+        <label class="field" style="flex:1">每页最少行
+          <input type="number" min="2" max="6" v-model.number="opts.minSystemsPerPage"></label>
+        <label class="field" style="flex:1">每页最多行
+          <input type="number" min="3" max="7" v-model.number="opts.maxSystemsPerPage"></label>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>版面指标</h2>
+      <div class="metrics">
+        <div class="metric"><div class="v">{{ result.metrics.pageCount }}</div><div class="k">总页数(含空白)</div></div>
+        <div class="metric"><div class="v">{{ result.metrics.systemCount }}</div><div class="k">总行数</div></div>
+        <div class="metric"><div class="v">{{ result.metrics.meanBarsPerSystem.toFixed(1) }}</div><div class="k">平均每行小节</div></div>
+        <div class="metric"><div class="v">{{ result.metrics.lineFillStd.toFixed(2) }}</div><div class="k">行饱满度标准差</div></div>
+        <div class="metric"><div class="v">{{ result.metrics.pageSysStd.toFixed(2) }}</div><div class="k">每页行数离散度</div></div>
+        <div class="metric"><div class="v">{{ blankPageCount }}</div><div class="k">空白页</div></div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>排版决策诊断</h2>
+      <p class="hint" v-if="!result.diagnostics.length">所有翻页点天然可行, 无需重排或插页。</p>
+      <div v-for="(d, i) in result.diagnostics" :key="i" class="diag" :class="d.level">{{ d.text }}</div>
+    </section>
+
+    <section class="group">
+      <h2>翻页点 ({{ result.turns.length }})</h2>
+      <div v-for="(t, i) in result.turns" :key="i" class="diag" :class="t.evaluation.feasible ? 'info' : 'warn'">
+        第 {{ t.afterPage }} 页后 · m.{{ turnMeasure(t) }} ·
+        休止 {{ t.evaluation.window.total.toFixed(1) }}s
+        (翻页前 {{ t.evaluation.window.before.toFixed(1) }}s)
+        <b :style="{color: t.evaluation.feasible ? 'var(--good)' : 'var(--warn)'}">
+          {{ t.evaluation.feasible ? '可翻页' : '不足' }}
+        </b>
+      </div>
+    </section>
+  </aside>
+
+  <main class="stage">
+    <div class="legend">
+      <span class="li"><span class="swatch" style="background:#222;border-radius:50%"></span>音符(点越密=密度越高)</span>
+      <span class="li"><span class="swatch" style="background:#f3f5f8;border:1.5px solid var(--rest)"></span>多小节休止 MMR</span>
+      <span class="li"><span class="swatch" style="background:#2b2620"></span>排练号</span>
+      <span class="li"><span class="swatch" style="background:var(--good)"></span>可行翻页</span>
+      <span class="li"><span class="swatch" style="background:var(--warn)"></span>需空白页/注意</span>
+    </div>
+
+    <div v-for="(page, pi) in result.pages" :key="pi" class="paper" :class="{'blank-paper': page.blank}">
+      <template v-if="page.blank">
+        <div class="big">空 白 页</div>
+        <div class="note">{{ page.note }} —— 演奏者在此处可分两次翻页, 不占用演奏时间。</div>
+      </template>
+      <template v-else>
+        <div class="paper-head">
+          <div>
+            <div class="title">{{ score.title }}</div>
+            <div class="part">{{ score.part }}</div>
+          </div>
+          <div class="pageno">第 {{ physicalNo(pi) }} / {{ result.pages.length }} 页</div>
+        </div>
+
+        <div v-for="(sys, si) in page.systems" :key="si" class="system">
+          <div class="sysmeta">
+            <span>行 {{ sys.systemIndex + 1 }} · m.{{ sys.firstMeasure + 1 }}–{{ sys.lastMeasure + 1 }}
+              · {{ sys.measureCount }} 小节 · 饱满度 {{ (sys.fill*100).toFixed(0) }}%</span>
+            <span v-if="isTurnEnd(sys, pi)">
+              <span class="turnflag" :class="turnAt(sys).feasible ? 'ok' : ''">
+                {{ turnAt(sys).feasible ? '✓ 翻页' : '⚠ 翻页' }}
+              </span>
+            </span>
+          </div>
+          <div class="staff">
+            <div v-for="(bl, bi) in sys.blocks" :key="bi" class="bar"
+              :style="{flexGrow: bl.weight, flexBasis: (barWidth(bl))+'px'}">
+              <span class="meter" v-if="bl.meterChange">{{ bl.meter }}</span>
+              <span class="rehearsal" v-if="bl.rehearsal">{{ bl.rehearsal }}</span>
+
+              <template v-if="bl.type === 'mmr'">
+                <div class="restblock">
+                  <div class="mmr-badge">𝄽 {{ bl.count }} 小节休止</div>
+                  <div class="mmr-sub">m.{{ bl.start+1 }}–{{ bl.end+1 }} · ≈{{ mmrSeconds(bl).toFixed(1) }}s</div>
+                </div>
+              </template>
+              <template v-else-if="bl.rest">
+                <div class="restblock"><div class="single-rest">𝄽</div></div>
+              </template>
+              <template v-else>
+                <div class="notes">
+                  <span v-for="n in noteCount(bl)" :key="n" class="note-dot"
+                    :class="{sparse: bl.measures[0].density <= 2}"></span>
+                </div>
+              </template>
+
+              <span class="barno" v-if="bi === 0 || bl.meterChange || bl.rehearsal">{{ bl.start + 1 }}</span>
+            </div>
+          </div>
+
+          <!-- 翻页提示小节 -->
+          <div class="cue-strip" v-if="cueFor(sys, pi)">
+            <b>翻页提示 ▸</b>
+            <span class="cue-bar" v-for="(c, ci) in cueFor(sys, pi)" :key="ci">
+              m.{{ c.measure + 1 }}<span v-if="c.rehearsal"> [{{ c.rehearsal }}]</span>
+              <span v-if="c.meter"> ({{ c.meter }})</span>
+              · 密度{{ c.density }}
+            </span>
+          </div>
+        </div>
+
+        <div class="paper-foot">
+          <span>{{ score.composer }}</span>
+          <span>{{ score.part }} · {{ physicalNo(pi) }}</span>
+        </div>
+      </template>
+    </div>
+  </main>
+</div>
+
+<script src="vendor/vue.global.prod.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/sample.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

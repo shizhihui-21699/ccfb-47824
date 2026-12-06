@@ -1,0 +1,11 @@
+{
+  "name": "part-typesetter",
+  "version": "1.0.0",
+  "description": "室内乐团分谱自动排版: 翻页约束 / 多小节休止合并 / 提示小节 / 空白页 (Vue 3)",
+  "private": true,
+  "scripts": {
+    "test": "node test/engine.test.js",
+    "start": "node -e \"const http=require('http'),fs=require('fs'),path=require('path');const t={'.html':'text/html','.js':'text/javascript','.css':'text/css'};http.createServer((q,r)=>{let f=q.url==='/'?'/index.html':q.url;const p=path.join(process.cwd(),f.split('?')[0]);fs.readFile(p,(e,d)=>{if(e){r.writeCode=404;r.end('404');return}r.setHeader('Content-Type',t[path.extname(p)]||'application/octet-stream');r.end(d)})}).listen(8099,()=>console.log('http://localhost:8099'))\""
+  },
+  "license": "MIT"
+}
